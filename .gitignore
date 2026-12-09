@@ -23,3 +23,13 @@ dist-ssr
 *.sln
 *.sw?
 .env
+
+.env.*
+!.env.example
+verification/
+uploads/
+cookies*.txt
+*.pem
+*.key
+*.bak
+*.tmp

@@ -19,6 +19,7 @@ import {
 
 import axios from "axios";
 
+import ClinicConfirm from "../components/ClinicConfirm";
 import { useAuth } from "../hooks/useAuth";
 
 import {
@@ -85,6 +86,8 @@ export default function Prescriptions() {
   const fileRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
 
+  const [deleteTarget, setDeleteTarget] = useState<Prescription | null>(null);
+  const [showUpload, setShowUpload] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState("");
   const [date, setDate] = useState("");
@@ -225,12 +228,6 @@ export default function Prescriptions() {
   ) {
     if (!accessToken) return;
 
-    const confirmed = window.confirm(
-      "Permanently delete this prescription? This may also remove it from linked appointments."
-    );
-
-    if (!confirmed) return;
-
     setActionId(prescription.id);
     setError("");
     setMessage("");
@@ -269,22 +266,15 @@ export default function Prescriptions() {
   return (
     <main className="mx-auto max-w-7xl px-4 py-8">
 
-      <section className="rounded-3xl bg-gradient-to-r from-[#ad5389] to-[#3c1053] p-8 text-white">
-
-        <h1 className="text-3xl font-bold">
-          My Prescriptions
-        </h1>
-
-        <p className="mt-2">
-          Upload and manage your medical prescriptions
-          securely.
-        </p>
-
-        <div className="mt-5 inline-block rounded-xl bg-white/20 px-4 py-3">
-          {prescriptions.length} / 10 prescriptions
+      <header className="clinic-heading clinic-heading-actions">
+        <div><h1>{showUpload ? "Upload a prescription" : "My prescriptions"} <span className="clinic-status align-middle">{prescriptions.length} of 10 files</span></h1>
+          <p>Attach prescriptions when you book. Your doctor sees only the files you attach.</p>
         </div>
-
-      </section>
+        <button type="button" aria-expanded={showUpload} className={showUpload ? "clinic-secondary" : "clinic-primary"}
+          onClick={() => setShowUpload(value => !value)}>
+          {!showUpload && <UploadCloud size={17} />}{showUpload ? "Back to prescriptions" : "Upload prescription"}
+        </button>
+      </header>
 
       {message && (
         <p
@@ -304,12 +294,7 @@ export default function Prescriptions() {
         </p>
       )}
 
-      <section className="mt-6 rounded-2xl bg-white p-6 shadow-sm">
-
-        <h2 className="mb-5 text-2xl font-bold text-[#3c1053]">
-          Upload Prescription
-        </h2>
-
+      <section className="clinic-upload mt-6 max-w-4xl rounded-2xl bg-white p-6 shadow-sm" hidden={!showUpload}>
         <div className="grid gap-4 sm:grid-cols-2">
 
           <label>
@@ -354,6 +339,9 @@ export default function Prescriptions() {
 
           <p className="mt-2 text-sm text-gray-500">
             JPG, PNG or PDF — Maximum 5 MB
+          </p>
+          <p className="mt-2 text-sm text-gray-600">
+            When AI summaries are enabled, the clinic’s configured AI service processes the uploaded document.
           </p>
 
           <input
@@ -450,12 +438,7 @@ export default function Prescriptions() {
 
       </section>
 
-      <section className="mt-8">
-
-        <h2 className="mb-5 text-2xl font-bold text-[#3c1053]">
-          Uploaded Prescriptions
-        </h2>
-
+      <section className="mt-5" hidden={showUpload}>
         {query.isLoading && (
           <p>Loading prescriptions...</p>
         )}
@@ -484,67 +467,29 @@ export default function Prescriptions() {
           </div>
         )}
 
-        <div className="grid gap-5 md:grid-cols-2">
+        <div className="clinic-prescription-list">
+          {prescriptions.length > 0 && <div className="clinic-prescription-head" aria-hidden="true"><span>Prescription</span><span>Date</span><span>AI summary</span><span>Actions</span></div>}
 
           {prescriptions.map(prescription => (
-            <article
-              key={prescription.id}
-              className="rounded-2xl bg-white p-6 shadow-sm"
-            >
-
-              <div className="flex flex-wrap items-start justify-between gap-3">
-
-                <div className="min-w-0">
-
-                  <FileText
-                    size={28}
-                    className="mb-3 text-[#ad5389]"
-                  />
-
-                  <h3 className="break-words text-xl font-bold text-[#3c1053]">
-                    {prescription.title ||
-                      "Untitled Prescription"}
-                  </h3>
-
+            <article className="clinic-prescription-row" key={prescription.id}>
+              <div className="clinic-doctor-identity">
+                <span className="clinic-avatar"><FileText size={18} /></span>
+                <div>
+                  <h3 className="font-bold">{prescription.title || "Untitled prescription"}</h3>
+                  <p>{prescription.original_filename} · {(prescription.file_size / 1024).toFixed(1)} KB</p>
+                  <p>Uploaded {new Date(prescription.created_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}</p>
                 </div>
-
-                <StatusBadge status={prescription.status} />
-
               </div>
-
-              <p className="mt-3 break-all text-sm text-gray-500">
-                {prescription.original_filename}
-              </p>
-
-              <p className="mt-1 text-sm text-gray-500">
-                Size:{" "}
-                {(prescription.file_size / 1024).toFixed(1)}
-                {" KB"}
-              </p>
-
-              <p className="mt-1 text-sm text-gray-500">
-                Prescription date:{" "}
-                {prescription.prescription_date?.slice(0, 10)
-                  || "Not provided"}
-              </p>
-
-              <p className="mt-1 text-sm text-gray-500">
-                Uploaded:{" "}
-                {new Date(
-                  prescription.created_at
-                ).toLocaleDateString("en-IN", {
-                  timeZone: "Asia/Kolkata"
-                })}
-              </p>
-
-              <div className="mt-5 flex flex-wrap gap-3">
+              <p className="clinic-prescription-date">{prescription.prescription_date?.slice(0, 10) || "No date"}</p>
+              <StatusBadge status={prescription.status} />
+              <div className="clinic-prescription-actions">
 
                 <button
                   disabled={Boolean(actionId)}
                   onClick={() =>
                     downloadPrescription(prescription)
                   }
-                  className="flex min-h-12 items-center gap-2 rounded-xl bg-[#3c1053] px-4 text-white"
+                  className="clinic-secondary"
                 >
                   <Download size={17} />
                   Original
@@ -553,15 +498,13 @@ export default function Prescriptions() {
                 <button
                   disabled={Boolean(actionId)}
                   onClick={() =>
-                    deletePrescription(prescription)
+                    setDeleteTarget(prescription)
                   }
-                  className="flex min-h-12 items-center gap-2 rounded-xl border border-red-200 px-4 text-red-600"
+                  className="clinic-danger inline-flex items-center gap-2"
                 >
                   <Trash2 size={17} />
                   Delete
                 </button>
-
-              </div>
 
               <button
                 onClick={() =>
@@ -574,15 +517,16 @@ export default function Prescriptions() {
                 aria-expanded={
                   expandedId === prescription.id
                 }
-                className="mt-4 min-h-12 w-full rounded-xl bg-purple-50 font-semibold text-purple-800"
+                className="clinic-secondary"
               >
                 {expandedId === prescription.id
                   ? "Hide AI Summary"
                   : "View AI Summary"}
               </button>
 
+              </div>
               {expandedId === prescription.id && (
-                <div className="mt-4 space-y-4 rounded-xl border border-purple-100 p-4">
+                <div className="clinic-prescription-summary space-y-4 rounded-xl border border-purple-100 p-4">
 
                   <p className="rounded-lg bg-yellow-50 p-3 text-sm text-yellow-800">
                     {DISCLAIMER}
@@ -690,6 +634,13 @@ export default function Prescriptions() {
 
       </section>
 
+      {deleteTarget && (
+        <ClinicConfirm title="Delete this prescription?" confirmLabel="Delete prescription" cancelLabel="Keep it"
+          onDismiss={() => setDeleteTarget(null)}
+          onConfirm={() => { setDeleteTarget(null); void deletePrescription(deleteTarget); }}>
+          <p>{deleteTarget.title || deleteTarget.original_filename} will be permanently deleted. This may remove it from linked appointments.</p>
+        </ClinicConfirm>
+      )}
     </main>
   );
 }

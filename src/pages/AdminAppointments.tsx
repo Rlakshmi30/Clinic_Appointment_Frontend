@@ -59,9 +59,7 @@ export default function AdminAppointments() {
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-8">
-      <h1 className="mb-6 text-3xl font-bold text-[#3c1053]">
-        Appointment Management
-      </h1>
+      <header className="clinic-heading"><h1>Appointments</h1><p>All times in IST</p></header>
 
       {query.isLoading && <p>Loading appointments...</p>}
 
@@ -81,37 +79,21 @@ export default function AdminAppointments() {
         <p>No appointments found.</p>
       )}
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="clinic-record-list">
+        {appointments.length > 0 && <div className="clinic-record-heading" aria-hidden="true">
+          <span>Date and time</span><span>Doctor</span><span>Patient</span><span>Status</span><span>Actions</span>
+        </div>}
         {appointments.map(a => (
-          <article
-            key={a.id}
-            className="rounded-2xl bg-white p-6 shadow-sm"
-          >
-            <h2 className="font-bold text-purple-900">
-              {a.doctor_name || "Doctor"}
-            </h2>
-
-            <p>Patient: {a.patient_name || "Patient"}</p>
-
-            <p>
-              {a.appointments_date.slice(0, 10)}
-              {" | "}
-              {a.appointments_time.slice(0, 5)} IST
-            </p>
-
-            <p className="mt-3 font-semibold">
-              {a.status}
-            </p>
-
-            {a.status === "BOOKED" && (
-              <button
-                disabled={busy}
-                onClick={() => cancel(a.id)}
-                className="mt-4 min-h-12 rounded-xl border border-red-200 px-4 text-red-600"
-              >
-                Cancel Appointment
-              </button>
-            )}
+          <article className="clinic-record" key={a.id}>
+            <div className="clinic-record-date"><small>{a.appointments_date.slice(0, 10)}</small><strong>{a.appointments_time.slice(0, 5)} IST</strong></div>
+            <div className="clinic-record-person"><h2>{a.doctor_name || "Doctor"}</h2></div>
+            <p className="clinic-record-reason">{a.patient_name || "Patient"}</p>
+            <span className={"clinic-status clinic-status--" + a.status.toLowerCase()}>{a.status.replaceAll("_", " ").toLowerCase()}</span>
+            <div className="clinic-record-actions">
+              {a.status === "BOOKED" && (
+                <button disabled={busy} onClick={() => cancel(a.id)} className="clinic-danger">Cancel appointment</button>
+              )}
+            </div>
           </article>
         ))}
       </div>

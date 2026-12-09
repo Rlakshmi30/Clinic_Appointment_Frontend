@@ -4,6 +4,7 @@ import { useNavigate, Link } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { AuthLayout } from '../components/ClinicShell';
 import axios from "axios";
 
 const schema = z.object({
@@ -63,29 +64,24 @@ export default function Register() {
   };
 
   const fields = [
-    { name: "name", label: "Full Name", type: "text" },
-    { name: "email", label: "Email Address", type: "email" },
-    { name: "phone", label: "Phone Number", type: "tel" },
-    { name: "password", label: "Password", type: "password" },
+    { name: "name", label: "Full name", type: "text", placeholder: "As on your ID", autoComplete: "name" },
+    { name: "email", label: "Email", type: "email", placeholder: "you@example.com", autoComplete: "email" },
+    { name: "phone", label: "Mobile number", type: "tel", placeholder: "10-digit number", autoComplete: "tel-national" },
+    { name: "password", label: "Password", type: "password", placeholder: "", autoComplete: "new-password" },
     {
       name: "confirmPassword",
-      label: "Confirm Password",
-      type: "password"
+      label: "Confirm password",
+      type: "password",
+      placeholder: "",
+      autoComplete: "new-password"
     }
   ] as const;
 
   return (
-    <main className="min-h-screen bg-gradient-to-br from-pink-50 to-purple-100 flex items-center justify-center p-5">
-
-      <div className="w-full max-w-md bg-white rounded-3xl shadow-xl p-7">
-
-        <h1 className="text-3xl font-bold text-purple-950">
-          Create Account
-        </h1>
-
-        <p className="text-gray-500 mt-2 mb-6">
-          Start your healthcare journey with ClinicCare.
-        </p>
+    <AuthLayout register>
+      <div className="clinic-auth-form">
+        <h1>Create your account</h1>
+        <p>For patients. Takes under a minute.</p>
 
         <form
           onSubmit={handleSubmit(onSubmit)}
@@ -103,6 +99,8 @@ export default function Register() {
               <input
                 id={field.name}
                 type={field.type}
+                placeholder={field.placeholder}
+                autoComplete={field.autoComplete}
                 {...register(field.name)}
                 className="w-full border border-gray-300 rounded-xl p-3 text-base focus:outline-purple-500"
               />
@@ -123,24 +121,24 @@ export default function Register() {
 
           <button
             disabled={isSubmitting}
-            className="w-full min-h-12 rounded-xl bg-gradient-to-r from-[#ad5389] to-[#3c1053] text-white font-semibold disabled:opacity-50"
+            className="clinic-primary disabled:opacity-50"
           >
             {isSubmitting
               ? "Creating account..."
-              : "Register"}
+              : "Create account"}
           </button>
         </form>
 
-        <p className="text-center mt-5 text-gray-600">
-          Already registered?{" "}
+        <p className="clinic-auth-switch">
+          Already have an account?{" "}
           <Link
             to="/login"
             className="text-purple-800 font-semibold"
           >
-            Login
+            Log in
           </Link>
         </p>
       </div>
-    </main>
+    </AuthLayout>
   );
 }

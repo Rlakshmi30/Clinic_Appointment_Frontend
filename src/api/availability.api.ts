@@ -77,3 +77,11 @@ export const getLeaves = async (
 
     return response.data.data;
 };
+
+export const removeLeave = async (doctorId: string, leaveId: string, token: string) => {
+    const response = await axios.delete(
+        BASE + "/" + doctorId + "/leaves/" + leaveId,
+        { headers: headers(token) }
+    );
+    return response.data;
+};

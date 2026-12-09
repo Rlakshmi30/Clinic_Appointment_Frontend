@@ -57,6 +57,16 @@ export const appointmentApi = {
     return response.data.data;
   },
 
+  async getAppointment(id: string, token: string): Promise<Appointment> {
+    const response = await api.get<{ data: Appointment }>("/appointments/" + id, { headers: headers(token) });
+    return response.data.data;
+  },
+
+  async reschedule(id: string, slot: { date: string; time: string; currentDate: string; currentTime: string }, token: string) {
+    const response = await api.patch<AppointmentResponse>("/appointments/" + id + "/reschedule", slot, { headers: headers(token) });
+    return response.data;
+  },
+
   async updateStatus(
     id: string,
     status: AppointmentStatus,

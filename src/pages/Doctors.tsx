@@ -1,13 +1,7 @@
-import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link, useNavigate } from 'react-router-dom'
-import {
-    Search,
-    Stethoscope,
-    BriefcaseMedical,
-    IndianRupee,
-    CalendarDays,
-} from 'lucide-react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Search } from "lucide-react"
+import { initials } from "../utils/name"
 
 import { useAuth } from '../hooks/useAuth'
 import { doctorApi } from '../api/doctor.api'
@@ -16,24 +10,74 @@ export default function Doctors() {
 
     const { user, accessToken } = useAuth()
     const navigate = useNavigate()
-    const [search, setSearch] = useState('')
+    const [searchParams, setSearchParams] = useSearchParams()
 
-    const { data: doctors = [], isLoading, isError, refetch } =
+    const search = (searchParams.get('search') ?? '').slice(0, 100)
+    const specialization = (searchParams.get('specialization') ?? '').slice(0, 100)
+
+    const allowedSorts = [
+        'name', 'fee_asc', 'fee_desc',
+        'experience_asc', 'experience_desc'
+    ]
+
+    const requestedSort = searchParams.get('sort') ?? 'name'
+    const sort = allowedSorts.includes(requestedSort)
+        ? requestedSort : 'name'
+
+    const requestedPage = Number(searchParams.get('page') ?? '1')
+    const page = Number.isSafeInteger(requestedPage)
+        && requestedPage > 0
+        && requestedPage <= 100000
+        ? requestedPage : 1
+
+    function updateFilter(key: string, value: string) {
+        const params = new URLSearchParams(searchParams)
+
+        if (value) {
+            params.set(key, value)
+        } else {
+            params.delete(key)
+        }
+
+        params.delete('page')
+        setSearchParams(params, { replace: true })
+    }
+
+    function changePage(nextPage: number) {
+        const params = new URLSearchParams(searchParams)
+        params.set('page', String(Math.max(1, nextPage)))
+        setSearchParams(params)
+    }
+
+    function clearFilters() {
+        const params = new URLSearchParams(searchParams)
+        for (const key of ['search', 'specialization', 'sort', 'page']) {
+            params.delete(key)
+        }
+        setSearchParams(params)
+    }
+
+    const { data, isLoading, isError, refetch } =
         useQuery({
-            queryKey: ['doctors', user?.id],
-            queryFn: () => doctorApi.getDoctors(accessToken!),
+            queryKey: [
+                'doctors', user?.id, search,
+                specialization, sort, page
+            ],
+            queryFn: () => doctorApi.getFilteredDoctors(
+                accessToken!,
+                {
+                    search: search.trim() || undefined,
+                    specialization: specialization.trim() || undefined,
+                    sort,
+                    page,
+                    limit: 9,
+                }
+            ),
             enabled: Boolean(accessToken && user),
         })
 
-    const filteredDoctors = doctors.filter((doctor) => {
-
-        const query = search.toLowerCase().trim()
-
-        return (
-            doctor.name.toLowerCase().includes(query) ||
-            doctor.specialization.toLowerCase().includes(query)
-        )
-    })
+    const filteredDoctors = data?.data ?? []
+    const totalPages = data?.pagination.totalPages ?? 0
 
     if (!user || !accessToken) {
         return (
@@ -58,147 +102,113 @@ export default function Doctors() {
         )
     }
 
-    if (isLoading) {
-        return (
-            <p className="p-16 text-center text-gray-500">
-                Loading doctors...
-            </p>
-        )
-    }
-
-    if (isError) {
-        return (
-            <div className="p-16 text-center">
-
-                <p className="text-red-600">
-                    Unable to fetch doctors.
-                </p>
-
-                <button
-                    onClick={() => refetch()}
-                    className="mt-4 rounded-lg bg-[#ad5389] px-5 py-2 text-white"
-                >
-                    Try Again
-                </button>
-
-            </div>
-        )
-    }
-
     return (
         <main className="mx-auto max-w-7xl px-6 py-10">
 
-            <section className="rounded-3xl bg-gradient-to-r from-[#ad5389] to-[#3c1053] p-10 text-white">
+            <header className="clinic-heading">
+                <h1>Find a doctor</h1>
+                <p>Pick a doctor to see their free slots.</p>
+            </header>
 
-                <h1 className="text-4xl font-bold">
-                    Find Your Doctor
-                </h1>
-
-                <p className="mt-3 text-pink-100">
-                    Connect with our experienced medical specialists.
-                </p>
-
-            </section>
-
-            <div className="my-8 flex items-center gap-3 rounded-xl border border-gray-200 bg-white px-5 py-4">
-
-                <Search className="text-gray-400" size={22} />
-
-                <input
-                    type="text"
-                    placeholder="Search by name or specialization..."
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    className="w-full outline-none"
-                />
-
+            <div className="clinic-doctor-filters">
+                <label>
+                    Search by name
+                    <span className="clinic-search">
+                        <Search size={16} />
+                        <input type="search" placeholder="Search doctors" value={search} maxLength={100}
+                            onChange={event => { updateFilter('search', event.target.value) }} />
+                    </span>
+                </label>
+                <label>
+                    Specialization
+                    <input placeholder="All specializations" value={specialization} maxLength={100}
+                        onChange={event => { updateFilter('specialization', event.target.value) }} />
+                </label>
+                <label>
+                    Sort by
+                    <select value={sort} onChange={event => { updateFilter('sort', event.target.value) }}>
+                        <option value="name">Name (A–Z)</option>
+                        <option value="fee_asc">Fee (low to high)</option>
+                        <option value="fee_desc">Fee (high to low)</option>
+                        <option value="experience_desc">Most experienced</option>
+                        <option value="experience_asc">Least experienced</option>
+                    </select>
+                </label>
+                {(search || specialization || sort !== "name") && (
+                    <button type="button" className="clinic-secondary" onClick={() => {
+                        clearFilters()
+                    }}>Clear filters</button>
+                )}
             </div>
 
-            <p className="mb-6 text-gray-500">
-                {filteredDoctors.length} doctor(s) found
-            </p>
+            {isLoading && (
+                <p className="py-8 text-center text-gray-500">
+                    Loading doctors...
+                </p>
+            )}
 
-            <section className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-
-                {filteredDoctors.map((doctor) => (
-
-                    <article
-                        key={doctor.id}
-                        className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm transition hover:shadow-lg"
+            {isError && (
+                <div className="py-8 text-center text-red-600">
+                    Unable to fetch doctors.
+                    <button
+                        onClick={() => refetch()}
+                        className="ml-3 underline"
                     >
+                        Try Again
+                    </button>
+                </div>
+            )}
 
-                        <div className="mb-5 inline-flex rounded-full bg-pink-100 p-5">
-
-                            <Stethoscope
-                                size={32}
-                                className="text-[#ad5389]"
-                            />
-
-                        </div>
-
-                        <h2 className="text-xl font-bold text-[#3c1053]">
-                            {doctor.name}
-                        </h2>
-
-                        <p className="mt-1 font-medium text-[#ad5389]">
-                            {doctor.specialization}
-                        </p>
-
-                        <p className="mt-4 text-sm text-gray-500">
-                            {doctor.bio || 'Medical specialist'}
-                        </p>
-
-                        <div className="mt-5 space-y-3">
-
-                            <div className="flex items-center gap-2 text-gray-600">
-
-                                <BriefcaseMedical size={18} />
-
-                                {doctor.experience_years} years experience
-
+            <p className="clinic-results">Showing {filteredDoctors.length} of {data?.pagination.total ?? 0} doctors</p>
+            <section className="clinic-doctor-grid">
+                {filteredDoctors.map(doctor => (
+                    <article className="clinic-doctor-card" key={doctor.id}>
+                        <div className="clinic-doctor-identity">
+                            <span className="clinic-avatar">{initials(doctor.name)}</span>
+                            <div>
+                                <h2>{doctor.name}</h2>
+                                <p>{doctor.specialization} · {doctor.experience_years} years experience</p>
                             </div>
-
-                            <div className="flex items-center gap-2 font-semibold text-gray-800">
-
-                                <IndianRupee size={18} />
-
-                                {Number(doctor.consultation_fee).toFixed(2)}
-
-                                <span className="text-sm font-normal text-gray-500">
-                                    / consultation
-                                </span>
-
-                            </div>
-
                         </div>
-
-                        {user.role === 'patient' && (
-
-                            <button
-                                onClick={() =>
-                                    navigate(`/appointments?doctorId=${doctor.id}`)
-                                }
-                                className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-[#ad5389] py-3 font-medium text-white transition hover:bg-[#3c1053]"
-                            >
-
-                                <CalendarDays size={18} />
-
-                                Book Appointment
-
+                        {doctor.bio && <p className="clinic-doctor-bio">{doctor.bio}</p>}
+                        <div className="clinic-doctor-fee">
+                            <strong>₹{Number(doctor.consultation_fee).toLocaleString("en-IN")}</strong><span> / visit</span>
+                        </div>
+                        {user.role === "patient" && (
+                            <button className="clinic-primary" onClick={() => navigate("/appointments?doctorId=" + doctor.id)}>
+                                See free slots
                             </button>
-
                         )}
-
                     </article>
-
                 ))}
-
             </section>
 
-            {filteredDoctors.length === 0 && (
+            {!isLoading && !isError && filteredDoctors.length === 0 && (
                 <p className="py-12 text-center text-gray-500">
                     No doctors found.
                 </p>
+            )}
+
+            {totalPages > 1 && (
+                <div className="mt-8 flex items-center justify-center gap-4">
+                    <button
+                        disabled={page <= 1 || isLoading}
+                        onClick={() => changePage(page - 1)}
+                        className="rounded-xl bg-[#ad5389] px-5 py-3 text-white disabled:opacity-40"
+                    >
+                        Previous
+                    </button>
+
+                    <span>Page {page} of {totalPages}</span>
+
+                    <button
+                        disabled={page >= totalPages || isLoading}
+                        onClick={() => changePage(page + 1)}
+                        className="rounded-xl bg-[#ad5389] px-5 py-3 text-white disabled:opacity-40"
+                    >
+                        Next
+                    </button>
+                </div>
             )}
 
         </main>

@@ -3,6 +3,7 @@ export interface User {
     id: string
     name?: string
     email: string
+    mustChangePassword?: boolean
     role: Role 
 }
 export interface LoginCredentials {

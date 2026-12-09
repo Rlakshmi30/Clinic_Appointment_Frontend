@@ -1,3 +1,4 @@
+import ClinicConfirm from "../components/ClinicConfirm";
 
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -9,7 +10,8 @@ import { useAuth } from "../hooks/useAuth";
 import {
     updateWorkingHours,
     createLeave,
-    getLeaves
+    getLeaves,
+    removeLeave
 } from "../api/availability.api";
 
 import type { WorkingHour } from "../api/availability.api";
@@ -49,6 +51,8 @@ export default function WorkingHours() {
     const { user, accessToken } = useAuth();
     const client = useQueryClient();
 
+    const [availabilityTab, setAvailabilityTab] = useState<"hours" | "leaves">("hours");
+    const [removeTarget, setRemoveTarget] = useState<Leave | null>(null);
     const [draft, setDraft] = useState<WorkingHour[] | null>(null);
 
     const [leave, setLeave] = useState({
@@ -234,11 +238,6 @@ export default function WorkingHours() {
     async function saveLeave() {
         setError("");
         setMessage("");
-        if (hasInvalidHours) {
-            setError("Please correct invalid working hours.");
-            return;
-        }
-
         if (
             !leave.startDate ||
             !leave.endDate ||
@@ -290,18 +289,36 @@ export default function WorkingHours() {
     const inputClass =
         "min-h-12 rounded-xl border border-gray-300 p-3 text-base";
 
+    async function deleteLeave(leaveId: string) {
+        if (!accessToken || !doctorId || busy) return;
+        setBusy(true);
+        setError("");
+        setMessage("");
+        try {
+            await removeLeave(doctorId, leaveId, accessToken);
+            await Promise.all([
+                client.invalidateQueries({ queryKey: ["doctor-leaves", doctorId] }),
+                client.invalidateQueries({ queryKey: ["slots", doctorId] }),
+            ]);
+            setMessage("Leave removed successfully.");
+        } catch (err) {
+            setError(axios.isAxiosError(err) ? err.response?.data?.error?.message || "Unable to remove leave." : "Unable to remove leave.");
+        } finally {
+            setBusy(false);
+        }
+    }
+
     return (
         <main className="mx-auto max-w-6xl px-4 py-8">
 
-            <section className="rounded-3xl bg-gradient-to-r from-[#ad5389] to-[#3c1053] p-7 text-white">
-                <h1 className="text-3xl font-bold">
-                    Schedule & Leaves
-                </h1>
-
-                <p className="mt-2">
-                    Manage your weekly consultation availability.
-                </p>
-            </section>
+            <header className="clinic-heading">
+                <h1>{availabilityTab === "hours" ? "Working hours" : "Leaves"}</h1>
+                <p>{availabilityTab === "hours" ? "Weekly availability in IST." : "Patients can’t book on your leave dates."}</p>
+            </header>
+            <div className="clinic-tabs mb-2">
+                <button type="button" aria-pressed={availabilityTab === "hours"} onClick={() => setAvailabilityTab("hours")}>Working hours</button>
+                <button type="button" aria-pressed={availabilityTab === "leaves"} onClick={() => setAvailabilityTab("leaves")}>Leaves</button>
+            </div>
 
             {doctorQuery.isLoading && <p>Loading profile...</p>}
 
@@ -328,7 +345,7 @@ export default function WorkingHours() {
 
             {doctorId && (
                 <>
-                    <section className="mt-6 rounded-2xl bg-white p-6 shadow-sm">
+                    <section hidden={availabilityTab !== "hours"} className="mt-6 rounded-2xl bg-white p-6 shadow-sm">
 
                         <h2 className="mb-5 text-2xl font-bold text-[#3c1053]">
                             Weekly Working Hours (IST)
@@ -349,7 +366,7 @@ export default function WorkingHours() {
                                 {days.map((day, weekday) => (
                                     <div
                                         key={day}
-                                        className="border-b border-gray-100 py-4"
+                                        className="clinic-hours-day border-b border-gray-100 py-4"
                                     >
                                         <div className="flex items-center justify-between">
                                             <h3 className="font-semibold">
@@ -374,7 +391,7 @@ export default function WorkingHours() {
                                             hour.weekday === weekday && (
                                                 <div
                                                     key={index}
-                                                    className="mt-3 flex flex-wrap items-center gap-3"
+                                                    className="clinic-hours-range mt-3 flex flex-wrap items-center gap-3"
                                                 >
                                                     <input
                                                         aria-label={`${day} start time`}
@@ -433,7 +450,8 @@ export default function WorkingHours() {
                         )}
                     </section>
 
-                    <section className="mt-6 space-y-4 rounded-2xl bg-white p-6 shadow-sm">
+                    <div className="clinic-leave-layout" hidden={availabilityTab !== "leaves"}>
+                    <section hidden={availabilityTab !== "leaves"} className="mt-6 space-y-4 rounded-2xl bg-white p-6 shadow-sm">
 
                         <h2 className="text-2xl font-bold text-[#3c1053]">
                             Add Leave
@@ -496,7 +514,7 @@ export default function WorkingHours() {
 
                     </section>
 
-                    <section className="mt-6 rounded-2xl bg-white p-6 shadow-sm">
+                    <section hidden={availabilityTab !== "leaves"} className="mt-6 rounded-2xl bg-white p-6 shadow-sm">
                         <h2 className="mb-4 text-xl font-bold text-[#3c1053]">
                             Scheduled Leaves
                         </h2>
@@ -517,9 +535,9 @@ export default function WorkingHours() {
                         {leavesQuery.data?.map(item => (
                             <div
                                 key={item.id}
-                                className="mb-3 rounded-xl bg-purple-50 p-4"
+                                className="clinic-leave-row"
                             >
-                                <p className="font-semibold">
+                                <div><p className="font-semibold">
                                     {item.start_date.slice(0, 10)}
                                     {" to "}
                                     {item.end_date.slice(0, 10)}
@@ -527,11 +545,20 @@ export default function WorkingHours() {
 
                                 <p className="text-gray-600">
                                     {item.reason || "Leave"}
-                                </p>
+                                </p></div>
+                                <button type="button" className="clinic-danger" disabled={busy} onClick={() => setRemoveTarget(item)}>Remove</button>
                             </div>
                         ))}
                     </section>
+                    </div>
                 </>
+            )}
+            {removeTarget && (
+                <ClinicConfirm title="Remove this leave?" confirmLabel="Remove leave" cancelLabel="Keep leave"
+                    onDismiss={() => setRemoveTarget(null)}
+                    onConfirm={() => { setRemoveTarget(null); void deleteLeave(removeTarget.id); }}>
+                    <p>{removeTarget.start_date.slice(0, 10)} to {removeTarget.end_date.slice(0, 10)}. Patients may be able to book again during your working hours.</p>
+                </ClinicConfirm>
             )}
         </main>
     );

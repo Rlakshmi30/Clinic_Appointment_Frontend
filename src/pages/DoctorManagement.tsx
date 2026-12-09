@@ -3,6 +3,9 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
+import { Search } from "lucide-react";
+import ClinicConfirm from "../components/ClinicConfirm";
+import { initials } from "../utils/name";
 import api from "../api/axios";
 import { useAuth } from "../hooks/useAuth";
 
@@ -38,9 +41,11 @@ export default function DoctorManagement() {
   const { accessToken } = useAuth();
   const queryClient = useQueryClient();
 
+  const [deactivateTarget, setDeactivateTarget] = useState<Doctor | null>(null);
   const [form, setForm] = useState(initialForm);
   const [showForm, setShowForm] = useState(false);
   const [search, setSearch] = useState("");
+  const [specialization, setSpecialization] = useState("");
   const [page, setPage] = useState(1);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -51,14 +56,14 @@ export default function DoctorManagement() {
   };
 
   const doctorsQuery = useQuery({
-    queryKey: ["admin-doctors", search, page],
+    queryKey: ["admin-doctors", search, specialization, page],
     queryFn: async () => {
       const response = await api.get<{
         data: Doctor[];
         pagination: { totalPages: number };
       }>("/doctors", {
         headers,
-        params: { search, page, limit: 20 }
+        params: { search, specialization: specialization || undefined, page, limit: 20 }
       });
 
       return response.data;
@@ -124,8 +129,6 @@ export default function DoctorManagement() {
   }
 
   async function deactivate(id: string) {
-    if (!window.confirm("Deactivate this doctor?")) return;
-
     setBusy(true);
     setError("");
     setMessage("");
@@ -168,18 +171,12 @@ export default function DoctorManagement() {
   return (
     <main className="mx-auto max-w-7xl px-4 py-8">
 
-      <section className="rounded-3xl bg-gradient-to-r from-[#ad5389] to-[#3c1053] p-7 text-white">
-        <h1 className="text-3xl font-bold">
-          Doctor Management
-        </h1>
-
-        <button
-          onClick={() => setShowForm(!showForm)}
-          className="mt-5 min-h-12 rounded-xl bg-white px-5 font-semibold text-purple-900"
-        >
-          {showForm ? "Close Form" : "+ Add Doctor"}
+      <header className="clinic-heading clinic-heading-actions">
+        <div><h1>{showForm ? "Add a doctor" : "Doctors"}</h1><p>{showForm ? "Set up a doctor account for your clinic." : "Create and manage active doctor accounts."}</p></div>
+        <button type="button" onClick={() => setShowForm(!showForm)} className={showForm ? "clinic-secondary" : "clinic-primary"}>
+          {showForm ? "Back to doctors" : "+ Add doctor"}
         </button>
-      </section>
+      </header>
 
       {message && (
         <p role="status" className="mt-4 rounded-xl bg-green-50 p-4 text-green-800">
@@ -196,7 +193,7 @@ export default function DoctorManagement() {
       {showForm && (
         <form
           onSubmit={createDoctor}
-          className="mt-6 grid gap-4 rounded-2xl bg-white p-6 sm:grid-cols-2"
+          className="clinic-admin-doctor-form mt-6 grid max-w-3xl gap-4 rounded-2xl bg-white p-6 shadow-sm sm:grid-cols-2"
         >
           {fields.map(field => (
             <label key={field.key} className="block">
@@ -293,25 +290,35 @@ export default function DoctorManagement() {
             />
           </label>
 
-          <button
-            disabled={busy}
-            className="min-h-12 rounded-xl bg-[#3c1053] font-semibold text-white sm:col-span-2"
-          >
-            {busy ? "Saving..." : "Create Doctor"}
-          </button>
+          <div className="clinic-admin-form-actions sm:col-span-2">
+            <button type="button" className="clinic-secondary" disabled={busy} onClick={() => setShowForm(false)}>Cancel</button>
+            <button type="submit" className="clinic-primary" disabled={busy}>{busy ? "Saving..." : "Create doctor"}</button>
+          </div>
         </form>
       )}
 
-      <input
-        aria-label="Search doctors"
-        placeholder="Search doctors..."
-        value={search}
-        onChange={e => {
-          setSearch(e.target.value);
-          setPage(1);
-        }}
-        className={`${inputClass} my-6 bg-white`}
-      />
+      {!showForm && (
+        <div className="clinic-admin-filters">
+          <label><span>Search doctors</span>
+            <span className="clinic-search">
+              <Search size={16} />
+              <input type="search" value={search} maxLength={100} placeholder="Search by name"
+                onChange={e => { setSearch(e.target.value); setPage(1); }} />
+            </span>
+          </label>
+          <label><span>Specialization</span>
+            <select value={specialization} onChange={e => { setSpecialization(e.target.value); setPage(1); }}>
+              <option value="">All specializations</option>
+              {specializationQuery.data?.map(spec => <option value={spec.name} key={spec.id}>{spec.name}</option>)}
+            </select>
+          </label>
+          {(search || specialization) && (
+            <button type="button" className="clinic-secondary" onClick={() => {
+              setSearch(""); setSpecialization(""); setPage(1);
+            }}>Clear filters</button>
+          )}
+        </div>
+      )}
 
       {doctorsQuery.isLoading && <p>Loading doctors...</p>}
 
@@ -328,39 +335,34 @@ export default function DoctorManagement() {
         <p>No active doctors found.</p>
       )}
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {doctors.map(doctor => (
-          <article
-            key={doctor.id}
-            className="rounded-2xl bg-white p-6 shadow-sm"
-          >
-            <h2 className="text-xl font-bold text-[#3c1053]">
-              {doctor.name}
-            </h2>
+      {!showForm && doctors.length > 0 && (
+        <div className="clinic-table-card">
+          <table className="clinic-admin-table">
+            <thead><tr>
+              <th scope="col">Doctor</th><th scope="col">Specialization</th><th scope="col">Experience</th>
+              <th scope="col">Fee</th><th scope="col">Slot</th><th scope="col">Status</th><th scope="col">Actions</th>
+            </tr></thead>
+            <tbody>
+              {doctors.map(doctor => (
+                <tr key={doctor.id}>
+                  <td><div className="clinic-doctor-identity">
+                    <span className="clinic-avatar">{initials(doctor.name)}</span>
+                    <div><strong>{doctor.name}</strong><p>{doctor.email}</p></div>
+                  </div></td>
+                  <td>{doctor.specialization}</td>
+                  <td>{doctor.experience_years} yrs</td>
+                  <td>₹{doctor.consultation_fee}</td>
+                  <td>{doctor.slot_duration} min</td>
+                  <td><span className="clinic-status clinic-status--active">Active</span></td>
+                  <td><button onClick={() => setDeactivateTarget(doctor)} disabled={busy} className="clinic-danger">Deactivate</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
 
-            <p className="mt-2 text-[#ad5389]">
-              {doctor.specialization}
-            </p>
-
-            <p className="mt-3">
-              Experience: {doctor.experience_years} years
-            </p>
-
-            <p>Fee: ₹{doctor.consultation_fee}</p>
-            <p>Slot: {doctor.slot_duration} minutes</p>
-
-            <button
-              disabled={busy}
-              onClick={() => deactivate(doctor.id)}
-              className="mt-5 min-h-12 w-full rounded-xl border border-red-200 font-medium text-red-600"
-            >
-              Deactivate Doctor
-            </button>
-          </article>
-        ))}
-      </div>
-
-      <div className="mt-6 flex items-center justify-center gap-4">
+      {!showForm && (page > 1 || (doctorsQuery.data?.pagination.totalPages ?? 0) > 1) && <div className="mt-6 flex items-center justify-center gap-4">
         <button
           disabled={page === 1}
           onClick={() => setPage(p => p - 1)}
@@ -378,8 +380,15 @@ export default function DoctorManagement() {
         >
           Next
         </button>
-      </div>
+      </div>}
 
+      {deactivateTarget && (
+        <ClinicConfirm title={"Deactivate " + deactivateTarget.name + "?"} confirmLabel="Deactivate doctor"
+          cancelLabel="Keep active" onDismiss={() => setDeactivateTarget(null)}
+          onConfirm={() => { setDeactivateTarget(null); void deactivate(deactivateTarget.id); }}>
+          <p>Patients will no longer be able to book this doctor.</p>
+        </ClinicConfirm>
+      )}
     </main>
   );
 }

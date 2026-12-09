@@ -1,15 +1,19 @@
+import { Link } from "react-router-dom";
+import { useAuth } from "../hooks/useAuth";
 
-function Home() {
+export default function Home() {
+  const { user } = useAuth();
+
   return (
-    <main className="mx-auto max-w-7xl px-6 py-16">
-      <h2 className="text-4xl font-bold text-gray-900">
-        Your Health, Our Priority
-      </h2>
-      <p className="mt-4 text-lg text-gray-600">
-        Find doctors and manage your clinic appointments in one place.
-      </p>
+    <main className="clinic-home">
+      <section>
+        <h1>Your health, our priority</h1>
+        <p>Find doctors and manage your clinic appointments in one place.</p>
+        <div>
+          <Link className="clinic-primary" to={user ? "/dashboard" : "/login"}>{user ? "Go to dashboard" : "Log in"}</Link>
+          <Link className="clinic-secondary" to="/doctors">Find a doctor</Link>
+        </div>
+      </section>
     </main>
-  )
+  );
 }
-
-export default Home

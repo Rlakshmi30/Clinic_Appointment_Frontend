@@ -32,9 +32,12 @@ function ReportTable({
     key => key !== "id" && key !== "doctor_id"
   );
 
+  const maxTotal = Math.max(1, ...rows.map(row => Number(row.total_appointments) || 0));
+  const statuses = ["completed", "booked", "cancelled", "no_show"] as const;
+
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-left text-sm">
+      <table className="clinic-report-table w-full text-left text-sm">
         <thead className="bg-purple-50 text-purple-900">
           <tr>
             {columns.map(column => (
@@ -49,8 +52,17 @@ function ReportTable({
           {rows.map((row, index) => (
             <tr key={index} className="border-b border-gray-100">
               {columns.map(column => (
-                <td key={column} className="whitespace-nowrap p-4">
-                  {row[column] ?? "—"}
+                <td key={column} data-label={formatLabel(column)} className="whitespace-nowrap p-4">
+                  {column === "total_appointments" ? (
+                    <div className="clinic-report-total">
+                      <span>{row[column] ?? "—"}</span>
+                      <span className="clinic-report-bar" aria-hidden="true">
+                        {statuses.some(status => row[status] != null)
+                          ? statuses.map(status => <span key={status} className={"clinic-report-bar-" + status} style={{ width: (Number(row[status]) || 0) * 100 / maxTotal + "%" }} />)
+                          : <span className="clinic-report-bar-booked" style={{ width: (Number(row[column]) || 0) * 100 / maxTotal + "%" }} />}
+                      </span>
+                    </div>
+                  ) : row[column] ?? "—"}
                 </td>
               ))}
             </tr>
@@ -91,28 +103,14 @@ export default function Reports() {
   return (
     <main className="mx-auto max-w-7xl px-4 py-8">
 
-      <section className="rounded-3xl bg-gradient-to-r from-[#ad5389] to-[#3c1053] p-7 text-white">
-        <h1 className="text-3xl font-bold">
-          Monthly Analytics
-        </h1>
-
-        <p className="mt-2 text-pink-100">
-          Clinic performance and appointment statistics
-        </p>
-      </section>
-
-      <label className="my-6 block">
-        <span className="mb-2 block font-medium">
-          Select Report Month
-        </span>
-
-        <input
-          type="month"
-          value={month}
-          onChange={e => setMonth(e.target.value)}
-          className="min-h-12 rounded-xl border bg-white p-3"
-        />
-      </label>
+      <header className="clinic-heading clinic-heading-actions">
+        <div><h1>Reports</h1><p>Clinic activity and appointment statistics.</p></div>
+        <label>
+          <span className="sr-only">Report month</span>
+          <input type="month" value={month} onChange={event => setMonth(event.target.value)}
+            className="min-h-11 rounded-xl border bg-white px-3" />
+        </label>
+      </header>
 
       {query.isLoading && <p>Loading report...</p>}
 

@@ -1,22 +1,30 @@
+import ClinicConfirm from "../components/ClinicConfirm";
+import DoctorWeekCalendar from "../components/DoctorWeekCalendar";
+import { ChevronLeft } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
-
+import AttachedPrescriptions from "../components/AttachedPrescriptions";
 import { useAuth } from "../hooks/useAuth";
 import { appointmentApi } from "../api/appointment.api";
-import type { AppointmentStatus } from "../api/appointment.api";
+import type { Appointment, AppointmentStatus } from "../api/appointment.api";
 import { consultationApi } from "../api/consultation.api";
+import { useCurrentTime } from "../hooks/useCurrentTime";
+
 
 export default function DoctorDashboard() {
   const { user, accessToken } = useAuth();
+  const now = useCurrentTime();
   const queryClient = useQueryClient();
 
+  const [cancelTarget, setCancelTarget] = useState<string | null>(null);
   const [view, setView] = useState<"today" | "week" | "all">(
     "today"
   );
 
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState("");
+  const [detailId, setDetailId] = useState("");
   const [diagnosis, setDiagnosis] = useState("");
   const [prescriptionText, setPrescriptionText] = useState("");
   const [followUpAdvice, setFollowUpAdvice] = useState("");
@@ -25,16 +33,13 @@ export default function DoctorDashboard() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const notesRef = useRef<HTMLElement>(null);
-const [notesReadOnly, setNotesReadOnly] = useState(false);
+  const detailHeading = useRef<HTMLHeadingElement>(null);
+  const [notesReadOnly, setNotesReadOnly] = useState(false);
 
-useEffect(() => {
-  if (selectedId) {
-    notesRef.current?.scrollIntoView({
-      behavior: "smooth",
-      block: "start"
-    });
-  }
-}, [selectedId]);
+  useEffect(() => {
+    if (selectedId) notesRef.current?.querySelector("h1")?.focus();
+    else if (detailId) detailHeading.current?.focus();
+  }, [detailId, selectedId]);
 
   const query = useQuery({
     queryKey: ["appointments", user?.id, page],
@@ -75,15 +80,10 @@ useEffect(() => {
 
   async function updateStatus(
     id: string,
-    status: AppointmentStatus
+    status: AppointmentStatus,
+    reason?: string
   ) {
-    let reason: string | undefined;
-
-    if (status === "CANCELLED") {
-      reason = window.prompt("Enter cancellation reason:") || "";
-
-      if (reason.trim().length < 3) return;
-    }
+    if (status === "CANCELLED" && (reason?.trim().length ?? 0) < 3) return;
 
     setBusy(true);
     setError("");
@@ -115,6 +115,10 @@ useEffect(() => {
     }
   }
 
+async function loadNotes(id: string) {
+  return consultationApi.get(id, accessToken!);
+}
+
 async function openNotes(id: string) {
   setBusy(true);
   setError("");
@@ -126,10 +130,7 @@ async function openNotes(id: string) {
   setNotesReadOnly(false);
 
   try {
-    const note = await consultationApi.get(
-      id,
-      accessToken!
-    );
+    const note = await loadNotes(id);
 
     setDiagnosis(note.diagnosis || "");
     setPrescriptionText(note.prescription_text || "");
@@ -184,15 +185,7 @@ async function openNotes(id: string) {
       accessToken!
     );
 
-    setMessage(
-      "Consultation notes saved successfully."
-    );
-
-    await openNotes(selectedId);
-
-    setMessage(
-      "Consultation notes saved successfully."
-    );
+    setMessage("Consultation notes saved successfully.");
 
   } catch (err) {
     setError(
@@ -209,28 +202,74 @@ async function openNotes(id: string) {
   const inputClass =
     "w-full rounded-xl border border-gray-300 p-3 text-base";
 
+  const detail = appointments.find(appointment => appointment.id === detailId);
+  const selectedAppointment = appointments.find(appointment => appointment.id === selectedId);
+
+  function renderActions(a: Appointment) {
+    const started = new Date(
+            `${a.appointments_date.slice(0, 10)}T${a.appointments_time.slice(0, 5)}:00+05:30`
+          ).getTime() <= now;
+
+    return <>
+                {a.status === "BOOKED" && (
+                  <>
+                    <button
+                      disabled={busy || !started}
+                      onClick={() => updateStatus(a.id, "COMPLETED")}
+                      className="min-h-12 rounded-xl bg-green-700 px-4 text-white disabled:opacity-40"
+                    >
+                      Complete
+                    </button>
+
+                    <button
+                      disabled={busy || !started}
+                      onClick={() => updateStatus(a.id, "NO_SHOW")}
+                      className="min-h-12 rounded-xl bg-gray-700 px-4 text-white disabled:opacity-40"
+                    >
+                      No Show
+                    </button>
+
+                    <button
+                      disabled={busy}
+                      onClick={() => setCancelTarget(a.id)}
+                      className="min-h-12 rounded-xl border border-red-300 px-4 text-red-600"
+                    >
+                      Cancel
+                    </button>
+                  </>
+                )}
+
+                {a.status === "COMPLETED" && (
+                  <button
+                    disabled={busy}
+                    onClick={() => openNotes(a.id)}
+                    className="min-h-12 rounded-xl bg-[#ad5389] px-4 text-white"
+                  >
+                                        Consultation Notes
+                  </button>
+                )}
+    </>;
+  }
+
   return (
     <main className="mx-auto max-w-7xl px-4 py-8">
 
-      <section className="rounded-3xl bg-gradient-to-r from-[#ad5389] to-[#3c1053] p-8 text-white">
-        <h1 className="text-3xl font-bold">
-          Doctor Dashboard
-        </h1>
-        <p className="mt-2">
-          Welcome, {user?.name || user?.email}
-        </p>
-      </section>
+      {!detail && !selectedId && <>
+      <header className="clinic-heading">
+        <h1>{view === "today" ? "Today’s appointments" : view === "week" ? "Next 7 days" : "All appointments"}</h1>
+        <p>All times in IST</p>
+      </header>
 
-      <div className="my-6 grid grid-cols-2 gap-4 md:grid-cols-4">
+      <div className="clinic-doctor-metrics my-4 grid grid-cols-2 gap-3 md:grid-cols-4">
         {[
           ["Appointments", appointments.length],
           ["Booked", appointments.filter(a => a.status === "BOOKED").length],
           ["Completed", appointments.filter(a => a.status === "COMPLETED").length],
           ["Cancelled", appointments.filter(a => a.status === "CANCELLED").length]
         ].map(([label, count]) => (
-          <div key={label} className="rounded-2xl bg-white p-5 shadow-sm">
+          <div key={label} className="rounded-2xl bg-white px-4 py-3 shadow-sm">
             <p className="text-gray-500">{label}</p>
-            <p className="mt-2 text-3xl font-bold text-[#3c1053]">
+            <p className="text-2xl font-bold text-[#3c1053]">
               {count}
             </p>
           </div>
@@ -241,17 +280,12 @@ async function openNotes(id: string) {
         Counts reflect appointments on the current page.
       </p>
 
-      <div className="mb-6 flex flex-wrap gap-3">
+      <div className="clinic-tabs mb-5">
         {(["today", "week", "all"] as const).map(item => (
           <button
             key={item}
             aria-pressed={view === item}
             onClick={() => setView(item)}
-            className={`min-h-12 rounded-xl px-5 ${
-              view === item
-                ? "bg-[#3c1053] text-white"
-                : "bg-white text-gray-600"
-            }`}
           >
             {item === "today"
               ? "Today"
@@ -291,79 +325,33 @@ async function openNotes(id: string) {
         </p>
       )}
 
-      <div className="grid gap-4 md:grid-cols-2">
+      {view === "week" && query.isSuccess && <DoctorWeekCalendar today={today} appointments={visible} onOpen={setDetailId} />}
+      <div className={view === "week" ? "clinic-record-list clinic-week-list" : "clinic-record-list"}>
+        {visible.length > 0 && <div className="clinic-record-heading" aria-hidden="true"><span>Date and time</span><span>Patient</span><span>Reason</span><span>Status</span><span>Actions</span></div>}
         {visible.map(a => {
-          const started = new Date(
-            `${a.appointments_date.slice(0, 10)}T${a.appointments_time.slice(0, 5)}:00+05:30`
-          ).getTime() <= Date.now();
-
           return (
-            <article
-              key={a.id}
-              className="rounded-2xl bg-white p-6 shadow-sm"
-            >
-              <h2 className="text-xl font-bold text-[#3c1053]">
-                {a.patient_name || "Patient"}
-              </h2>
-
-              <p className="mt-2">
-                {a.appointments_date.slice(0, 10)} |{" "}
-                {a.appointments_time.slice(0, 5)} IST
-              </p>
-
-              <p className="mt-2 text-gray-600">
-                {a.reason}
-              </p>
-
-              <p className="mt-3 font-semibold text-purple-800">
-                Status: {a.status.replace("_", " ")}
-              </p>
-
-              <div className="mt-4 flex flex-wrap gap-2">
-                {a.status === "BOOKED" && (
-                  <>
-                    <button
-                      disabled={busy || !started}
-                      onClick={() => updateStatus(a.id, "COMPLETED")}
-                      className="min-h-12 rounded-xl bg-green-700 px-4 text-white disabled:opacity-40"
-                    >
-                      Complete
-                    </button>
-
-                    <button
-                      disabled={busy || !started}
-                      onClick={() => updateStatus(a.id, "NO_SHOW")}
-                      className="min-h-12 rounded-xl bg-gray-700 px-4 text-white disabled:opacity-40"
-                    >
-                      No Show
-                    </button>
-
-                    <button
-                      disabled={busy}
-                      onClick={() => updateStatus(a.id, "CANCELLED")}
-                      className="min-h-12 rounded-xl border border-red-300 px-4 text-red-600"
-                    >
-                      Cancel
-                    </button>
-                  </>
-                )}
-
-                {a.status === "COMPLETED" && (
-                  <button
-                    disabled={busy}
-                    onClick={() => openNotes(a.id)}
-                    className="min-h-12 rounded-xl bg-[#ad5389] px-4 text-white"
-                  >
-                    Consultation Notes
-                  </button>
-                )}
+            <article className="clinic-record" key={a.id}>
+              <div className="clinic-record-date">
+                <small>{a.appointments_date.slice(0, 10)}</small>
+                <strong>{a.appointments_time.slice(0, 5)} IST</strong>
               </div>
+              <div className="clinic-record-person"><h2>{a.patient_name || "Patient"}</h2></div>
+              <p className="clinic-record-reason">{a.reason}</p>
+              <span className={"clinic-status clinic-status--" + a.status.toLowerCase()}>{a.status.replaceAll("_", " ").toLowerCase()}</span>
+              <div className="clinic-record-actions">
+                <button type="button" className="clinic-secondary" onClick={() => setDetailId(a.id)}>View</button>
+                {renderActions(a)}
+              </div>
+
+              <div className="clinic-record-details"><AttachedPrescriptions appointmentId={a.id} /></div>
+
             </article>
           );
         })}
       </div>
 
-      <div className="my-6 flex items-center justify-center gap-4">
+      {(page > 1 || appointments.length >= 50) && <div className="my-6 flex items-center justify-center gap-4">
+
         <button
           disabled={page === 1}
           onClick={() => setPage(p => p - 1)}
@@ -381,18 +369,45 @@ async function openNotes(id: string) {
         >
           Next
         </button>
-      </div>
+      </div>}
+
+      </>}
+
+      {detail && !selectedId && (
+        <div className="clinic-visit-detail">
+          <button type="button" className="clinic-back" onClick={() => setDetailId("")}><ChevronLeft size={16} /> Appointments</button>
+          <header className="clinic-heading clinic-heading-actions">
+            <div>
+              <h1 ref={detailHeading} tabIndex={-1}>{detail.patient_name || "Patient"}</h1>
+              <p>{detail.appointments_date.slice(0, 10)} · {detail.appointments_time.slice(0, 5)} IST</p>
+            </div>
+            <div className="clinic-record-actions">{renderActions(detail)}</div>
+          </header>
+          {message && <p role="status" className="clinic-detail-card">{message}</p>}
+          {error && <p role="alert" className="clinic-detail-card text-red-700">{error}</p>}
+          <div className="clinic-detail-grid">
+            <div className="clinic-detail-body">
+              <section className="clinic-detail-card"><h2>Reason for visit</h2><p>{detail.reason}</p></section>
+              <AttachedPrescriptions key={detail.id} appointmentId={detail.id} initiallyExpanded />
+            </div>
+            <aside className="clinic-detail-card">
+              <h2>Appointment</h2>
+              <p>{detail.appointments_date.slice(0, 10)} · {detail.appointments_time.slice(0, 5)} IST</p>
+              <span className={"clinic-status clinic-status--" + detail.status.toLowerCase()}>{detail.status.replaceAll("_", " ").toLowerCase()}</span>
+            </aside>
+          </div>
+        </div>
+      )}
 
 {selectedId && (
-  <section
-    ref={notesRef}
-    className="mt-8 scroll-mt-6 space-y-4
-      rounded-2xl bg-white p-6 shadow-sm"
-  >
-    <h2 className="text-2xl font-bold text-[#3c1053]">
-      Consultation Notes
-    </h2>
-
+  <section ref={notesRef} className="clinic-notes scroll-mt-6">
+    <button type="button" className="clinic-back" onClick={() => setSelectedId("")}><ChevronLeft size={16} /> {detail ? "Appointment" : "Appointments"}</button>
+    <header className="clinic-heading">
+      <h1 tabIndex={-1}>Consultation notes</h1>
+      {selectedAppointment && <p>{selectedAppointment.patient_name || "Patient"} · {selectedAppointment.appointments_date.slice(0, 10)} · {selectedAppointment.appointments_time.slice(0, 5)} IST</p>}
+    </header>
+    <div className="clinic-detail-grid">
+    <div className="clinic-detail-card space-y-4">
     {notesReadOnly && (
       <p className="rounded-xl bg-yellow-50 p-4 text-yellow-800">
         These notes are read-only.
@@ -477,8 +492,33 @@ async function openNotes(id: string) {
       </button>
 
     </div>
+    </div>
+    {selectedAppointment && (
+      <aside className="clinic-detail-card">
+        <h2>Visit</h2>
+        <p>{selectedAppointment.reason}</p>
+        <span className="clinic-status clinic-status--completed">Completed</span>
+      </aside>
+    )}
+    </div>
   </section>
 )}
+  {cancelTarget && (
+    <ClinicConfirm title="Cancel this appointment?" confirmLabel="Cancel appointment" cancelLabel="Keep appointment"
+      onDismiss={() => setCancelTarget(null)}
+      onConfirm={data => {
+        const reason = String(data.get("reason") || "").trim();
+        if (reason.length < 3) return;
+        setCancelTarget(null);
+        void updateStatus(cancelTarget, "CANCELLED", reason);
+      }}>
+      <label className="clinic-dialog-field">Reason for cancelling
+        <textarea name="reason" rows={3} minLength={3} required onChange={event => {
+          event.target.setCustomValidity(event.target.value.trim().length < 3 ? "Enter at least 3 characters." : "");
+        }} />
+      </label>
+    </ClinicConfirm>
+  )}
 </main>
   );
 }

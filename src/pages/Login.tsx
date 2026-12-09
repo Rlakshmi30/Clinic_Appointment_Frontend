@@ -1,13 +1,16 @@
+import { Eye, EyeOff } from 'lucide-react'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
+import { AuthLayout } from '../components/ClinicShell'
 import axios from 'axios'
 
 export default function Login() {
 
     const [email, setEmail] = useState('')
     const [password, setPassword] = useState('')
+    const [showPassword, setShowPassword] = useState(false)
     const [error, setError] = useState('')
     const [loading, setLoading] = useState(false)
 
@@ -42,21 +45,10 @@ export default function Login() {
     }
 
     return (
-        <main className="flex min-h-[80vh] items-center justify-center bg-gradient-to-br from-[#fce4ec] to-[#ede7f6] px-4">
-
-            <div className="w-full max-w-md rounded-3xl bg-white p-10 shadow-xl">
-
-                <h1 className="text-center text-3xl font-bold text-[#ad5389]">
-                    ClinicCare
-                </h1>
-
-                <h2 className="mt-4 text-center text-2xl font-semibold text-gray-800">
-                    Welcome Back
-                </h2>
-
-                <p className="mt-2 text-center text-gray-500">
-                    Sign in to manage your healthcare
-                </p>
+        <AuthLayout>
+            <div className="clinic-auth-form">
+                <h1>Log in</h1>
+                <p>Patients, doctors and clinic staff use the same login.</p>
 
                 <form
                     onSubmit={handleSubmit}
@@ -64,15 +56,16 @@ export default function Login() {
                 >
 
                     <div>
-                        <label className="mb-2 block font-medium">
-                            Email Address
+                        <label htmlFor="login-email">
+                            Email
                         </label>
 
                         <input
+                            id="login-email"
                             type="email"
                             value={email}
                             onChange={e => setEmail(e.target.value)}
-                            placeholder="Enter your email"
+                            placeholder="you@example.com"
                             autoComplete="email"
                             required
                             className="w-full rounded-xl border border-gray-300 p-3"
@@ -80,19 +73,24 @@ export default function Login() {
                     </div>
 
                     <div>
-                        <label className="mb-2 block font-medium">
+                        <label htmlFor="login-password">
                             Password
                         </label>
 
-                        <input
-                            type="password"
-                            value={password}
-                            onChange={e => setPassword(e.target.value)}
-                            placeholder="Enter your password"
-                            autoComplete="current-password"
-                            required
-                            className="w-full rounded-xl border border-gray-300 p-3"
-                        />
+                        <div className="clinic-password">
+                            <input
+                                id="login-password"
+                                type={showPassword ? 'text' : 'password'}
+                                value={password}
+                                onChange={e => setPassword(e.target.value)}
+                                autoComplete="current-password"
+                                required
+                            />
+                            <button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'}
+                                onClick={() => setShowPassword(value => !value)}>
+                                {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                            </button>
+                        </div>
                     </div>
 
                     {error && (
@@ -104,15 +102,15 @@ export default function Login() {
                     <button
                         type="submit"
                         disabled={loading}
-                        className="w-full rounded-xl bg-gradient-to-r from-[#ad5389] to-[#3c1053] py-3 font-semibold text-white disabled:opacity-50"
+                        className="clinic-primary disabled:opacity-50"
                     >
-                        {loading ? 'Signing in...' : 'Sign In'}
+                        {loading ? 'Logging in...' : 'Log in'}
                     </button>
 
                 </form>
 
+                <div className="clinic-auth-switch"><span>New patient?</span> <Link to="/register"><span className="clinic-auth-mobile-prefix">New patient? </span>Create an account</Link></div>
             </div>
-
-        </main>
+        </AuthLayout>
     )
 }
