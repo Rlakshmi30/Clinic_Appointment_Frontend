@@ -19,6 +19,20 @@ interface PaginatedDoctorResponse extends DoctorResponse {
 }
 
 export const doctorApi = {
+
+    async getSpecializations(accessToken: string) {
+        const response = await api.get<{
+            success: boolean;
+            data: { id: string; name: string }[];
+        }>('/doctors/specializations', {
+            headers: {
+                Authorization: `Bearer ${accessToken}`,
+            },
+        });
+
+        return response.data.data;
+    },
+
     async getDoctors(accessToken: string) {
         const response = await api.get<DoctorResponse>(
             '/doctors',

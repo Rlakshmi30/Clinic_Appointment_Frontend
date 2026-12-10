@@ -1,3 +1,4 @@
+import WorkingHoursWarning from "../components/WorkingHoursWarning";
 
 import { useEffect, useRef, useState } from "react";
 import { AlertCircle, CalendarDays, ChevronLeft, Plus, RefreshCw } from "lucide-react";
@@ -130,7 +131,8 @@ export default function MyAppointments() {
               <h1 ref={detailHeading} tabIndex={-1}>Appointment</h1>
               <p>{detail.appointments_date.slice(0, 10)} · {detail.appointments_time.slice(0, 5)} IST</p>
             </div>
-            <span className={"clinic-status clinic-status--" + detail.status.toLowerCase()}>{detail.status.replaceAll("_", " ").toLowerCase()}</span>
+            <div><span className={"clinic-status clinic-status--" + detail.status.toLowerCase()}>{detail.status.replaceAll("_", " ").toLowerCase()}</span>
+{detail.outside_working_hours && <WorkingHoursWarning />}</div>
           </header>
           {message && <p role="status" className="clinic-detail-card mb-4">{message}</p>}
           {error && <p role="alert" className="clinic-detail-card mb-4 text-red-700">{error}</p>}
@@ -216,9 +218,10 @@ export default function MyAppointments() {
                 <p>{appointment.specialization}</p>
               </div>
               <p className="clinic-record-reason">{appointment.reason}</p>
-              <span className={"clinic-status clinic-status--" + appointment.status.toLowerCase()}>
+              <div><span className={"clinic-status clinic-status--" + appointment.status.toLowerCase()}>
                 {appointment.status.replaceAll("_", " ").toLowerCase()}
               </span>
+{appointment.outside_working_hours && <WorkingHoursWarning />}</div>
               <div className="clinic-record-actions">
               <button type="button" className="clinic-secondary" onClick={() => setDetailId(appointment.id)}>View</button>
               {canCancel(appointment) && <Link className="clinic-secondary clinic-row-link" to={"/my-appointments/" + appointment.id + "/reschedule"}>Reschedule</Link>}

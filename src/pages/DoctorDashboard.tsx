@@ -1,3 +1,4 @@
+import WorkingHoursWarning from "../components/WorkingHoursWarning";
 import ClinicConfirm from "../components/ClinicConfirm";
 import DoctorWeekCalendar from "../components/DoctorWeekCalendar";
 import { ChevronLeft } from "lucide-react";
@@ -337,7 +338,8 @@ async function openNotes(id: string) {
               </div>
               <div className="clinic-record-person"><h2>{a.patient_name || "Patient"}</h2></div>
               <p className="clinic-record-reason">{a.reason}</p>
-              <span className={"clinic-status clinic-status--" + a.status.toLowerCase()}>{a.status.replaceAll("_", " ").toLowerCase()}</span>
+              <div><span className={"clinic-status clinic-status--" + a.status.toLowerCase()}>{a.status.replaceAll("_", " ").toLowerCase()}</span>
+{a.outside_working_hours && <WorkingHoursWarning />}</div>
               <div className="clinic-record-actions">
                 <button type="button" className="clinic-secondary" onClick={() => setDetailId(a.id)}>View</button>
                 {renderActions(a)}
@@ -393,7 +395,8 @@ async function openNotes(id: string) {
             <aside className="clinic-detail-card">
               <h2>Appointment</h2>
               <p>{detail.appointments_date.slice(0, 10)} · {detail.appointments_time.slice(0, 5)} IST</p>
-              <span className={"clinic-status clinic-status--" + detail.status.toLowerCase()}>{detail.status.replaceAll("_", " ").toLowerCase()}</span>
+              <div><span className={"clinic-status clinic-status--" + detail.status.toLowerCase()}>{detail.status.replaceAll("_", " ").toLowerCase()}</span>
+{detail.outside_working_hours && <WorkingHoursWarning />}</div>
             </aside>
           </div>
         </div>

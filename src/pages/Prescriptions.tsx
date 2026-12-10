@@ -223,6 +223,34 @@ export default function Prescriptions() {
     }
   }
 
+
+  async function retryPrescription(prescription: Prescription) {
+    if (!accessToken || actionId) return;
+
+    setActionId(prescription.id);
+    setError("");
+    setMessage("");
+
+    try {
+      await prescriptionApi.retry(prescription.id, accessToken);
+
+      setMessage("Prescription queued for processing.");
+
+      await queryClient.invalidateQueries({
+        queryKey: ["prescriptions", user?.id]
+      });
+
+    } catch (err) {
+      setError(
+        axios.isAxiosError(err)
+          ? err.response?.data?.message || "Unable to retry prescription."
+          : "Something went wrong."
+      );
+    } finally {
+      setActionId("");
+    }
+  }
+
   async function deletePrescription(
     prescription: Prescription
   ) {
@@ -483,6 +511,19 @@ export default function Prescriptions() {
               <p className="clinic-prescription-date">{prescription.prescription_date?.slice(0, 10) || "No date"}</p>
               <StatusBadge status={prescription.status} />
               <div className="clinic-prescription-actions">
+                {prescription.status === "FAILED" && (
+                  <button
+                    type="button"
+                    disabled={Boolean(actionId)}
+                    onClick={() => retryPrescription(prescription)}
+                    className="clinic-secondary min-h-12"
+                  >
+                    {actionId === prescription.id
+                      ? "Please wait..."
+                      : "Retry AI Summary"}
+                  </button>
+                )}
+
 
                 <button
                   disabled={Boolean(actionId)}

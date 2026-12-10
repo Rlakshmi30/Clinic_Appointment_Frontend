@@ -12,6 +12,7 @@ export type AppointmentStatus =
   | "NO_SHOW";
 
 export interface Appointment {
+    outside_working_hours?: boolean;
   id: string;
   doctor_id: string;
   patients_id: string;

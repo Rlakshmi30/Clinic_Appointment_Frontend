@@ -139,6 +139,15 @@ export const prescriptionApi = {
         }, 1000);
     },
 
+
+    async retry(id: string, token: string): Promise<void> {
+        await api.post(
+            `/prescriptions/${id}/retry`,
+            {},
+            { headers: headers(token) }
+        );
+    },
+
     async remove(
         id: string,
         token: string

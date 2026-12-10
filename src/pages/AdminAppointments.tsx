@@ -1,3 +1,4 @@
+import WorkingHoursWarning from "../components/WorkingHoursWarning";
 
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -88,7 +89,8 @@ export default function AdminAppointments() {
             <div className="clinic-record-date"><small>{a.appointments_date.slice(0, 10)}</small><strong>{a.appointments_time.slice(0, 5)} IST</strong></div>
             <div className="clinic-record-person"><h2>{a.doctor_name || "Doctor"}</h2></div>
             <p className="clinic-record-reason">{a.patient_name || "Patient"}</p>
-            <span className={"clinic-status clinic-status--" + a.status.toLowerCase()}>{a.status.replaceAll("_", " ").toLowerCase()}</span>
+            <div><span className={"clinic-status clinic-status--" + a.status.toLowerCase()}>{a.status.replaceAll("_", " ").toLowerCase()}</span>
+{a.outside_working_hours && <WorkingHoursWarning />}</div>
             <div className="clinic-record-actions">
               {a.status === "BOOKED" && (
                 <button disabled={busy} onClick={() => cancel(a.id)} className="clinic-danger">Cancel appointment</button>

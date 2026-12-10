@@ -76,6 +76,15 @@ export default function Doctors() {
             enabled: Boolean(accessToken && user),
         })
 
+
+    const specializationsQuery = useQuery({
+        queryKey: ['specializations', user?.id],
+        queryFn: () => doctorApi.getSpecializations(accessToken!),
+        enabled: Boolean(accessToken && user),
+    })
+
+    const specializations = specializationsQuery.data ?? []
+
     const filteredDoctors = data?.data ?? []
     const totalPages = data?.pagination.totalPages ?? 0
 
@@ -121,8 +130,31 @@ export default function Doctors() {
                 </label>
                 <label>
                     Specialization
-                    <input placeholder="All specializations" value={specialization} maxLength={100}
-                        onChange={event => { updateFilter('specialization', event.target.value) }} />
+                    <select
+                        value={specialization}
+                        disabled={specializationsQuery.isLoading || specializationsQuery.isError}
+                        onChange={event => updateFilter('specialization', event.target.value)}
+                    >
+                        <option value="">
+                            {specializationsQuery.isLoading
+                                ? "Loading specializations..."
+                                : "All specializations"}
+                        </option>
+                        {specialization && !specializations.some(spec => spec.name === specialization) && (
+                            <option value={specialization}>{specialization}</option>
+                        )}
+                        {specializations.map(spec => (
+                            <option key={spec.id} value={spec.name}>
+                                {spec.name}
+                            </option>
+                        ))}
+                    </select>
+                    {specializationsQuery.isError && (
+                        <button type="button" onClick={() => specializationsQuery.refetch()}
+                            className="text-sm text-red-600">
+                            Unable to load specializations. Retry
+                        </button>
+                    )}
                 </label>
                 <label>
                     Sort by
