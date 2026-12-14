@@ -33,3 +33,5 @@ cookies*.txt
 *.key
 *.bak
 *.tmp
+.vercel
+.env*
